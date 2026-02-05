@@ -1,0 +1,1140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FinOps Cost Optimization Tool</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/recharts@2.5.0/dist/Recharts.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Work+Sans:wght@400;500;600;700&family=Fira+Code:wght@400;500&display=swap');
+        
+        :root {
+            --primary: #2563EB;
+            --primary-dark: #1E40AF;
+            --primary-light: #DBEAFE;
+            --success: #10B981;
+            --warning: #F59E0B;
+            --danger: #EF4444;
+            --secondary: #8B5CF6;
+            --bg-main: #F9FAFB;
+            --bg-card: #FFFFFF;
+            --text-primary: #111827;
+            --text-secondary: #6B7280;
+            --border: #E5E7EB;
+            --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Work Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-main);
+            color: var(--text-primary);
+            line-height: 1.6;
+        }
+        
+        .app-container {
+            min-height: 100vh;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #1E3A8A 0%, #3B82F6 50%, #60A5FA 100%);
+            color: white;
+            padding: 2.5rem 0;
+            box-shadow: var(--shadow-lg);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(45deg, transparent 30%, rgba(255,255,255,0.05) 50%, transparent 70%);
+            animation: shimmer 3s infinite;
+        }
+        
+        @keyframes shimmer {
+            0%, 100% { transform: translateX(-100%); }
+            50% { transform: translateX(100%); }
+        }
+        
+        .header-content {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 0 2rem;
+            position: relative;
+            z-index: 1;
+        }
+        
+        .header h1 {
+            font-size: 2.25rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+        
+        .header-subtitle {
+            opacity: 0.95;
+            font-size: 1.125rem;
+            font-weight: 400;
+        }
+        
+        .main-content {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+        
+        .upload-section {
+            background: var(--bg-card);
+            border-radius: 16px;
+            padding: 2.5rem;
+            margin-bottom: 2rem;
+            box-shadow: var(--shadow-md);
+            border: 2px dashed var(--border);
+            transition: all 0.3s ease;
+        }
+        
+        .upload-section.drag-over {
+            border-color: var(--primary);
+            background: var(--primary-light);
+            transform: scale(1.01);
+        }
+        
+        .upload-area {
+            text-align: center;
+            padding: 2rem;
+        }
+        
+        .upload-icon {
+            font-size: 3.5rem;
+            margin-bottom: 1rem;
+            color: var(--primary);
+            animation: float 3s ease-in-out infinite;
+        }
+        
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        
+        .upload-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+        
+        .upload-subtitle {
+            color: var(--text-secondary);
+            margin-bottom: 1.5rem;
+        }
+        
+        .file-input-wrapper {
+            position: relative;
+            display: inline-block;
+            margin: 1rem 0;
+        }
+        
+        .file-input {
+            display: none;
+        }
+        
+        .file-input-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 1rem 2rem;
+            background: var(--primary);
+            color: white;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.2s ease;
+            box-shadow: var(--shadow-sm);
+            font-size: 1rem;
+        }
+        
+        .file-input-label:hover {
+            background: var(--primary-dark);
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+        
+        .uploaded-files {
+            margin-top: 2rem;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+            justify-content: center;
+        }
+        
+        .file-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.625rem 1rem;
+            background: var(--bg-main);
+            border-radius: 24px;
+            font-size: 0.875rem;
+            font-weight: 500;
+            border: 1px solid var(--border);
+            transition: all 0.2s ease;
+        }
+        
+        .file-chip:hover {
+            box-shadow: var(--shadow-sm);
+        }
+        
+        .file-chip-icon {
+            color: var(--primary);
+        }
+        
+        .file-chip-remove {
+            background: none;
+            border: none;
+            color: var(--danger);
+            cursor: pointer;
+            font-size: 1.1rem;
+            padding: 0;
+            display: flex;
+            align-items: center;
+            transition: transform 0.2s;
+        }
+        
+        .file-chip-remove:hover {
+            transform: scale(1.2);
+        }
+        
+        .customer-form {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.5rem;
+            margin-top: 2rem;
+        }
+        
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .form-label {
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            font-size: 0.875rem;
+            color: var(--text-primary);
+        }
+        
+        .form-input {
+            padding: 0.875rem;
+            border: 2px solid var(--border);
+            border-radius: 10px;
+            font-size: 1rem;
+            font-family: inherit;
+            transition: all 0.2s ease;
+            background: white;
+        }
+        
+        .form-input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+        }
+        
+        .action-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            margin-top: 2rem;
+            justify-content: center;
+        }
+        
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 1rem 2rem;
+            border: none;
+            border-radius: 10px;
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: var(--shadow-sm);
+            font-family: inherit;
+        }
+        
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+        
+        .btn-primary:hover:not(:disabled) {
+            background: var(--primary-dark);
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+        
+        .btn-success {
+            background: var(--success);
+            color: white;
+        }
+        
+        .btn-success:hover:not(:disabled) {
+            background: #059669;
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+        
+        .btn-secondary {
+            background: var(--bg-main);
+            color: var(--text-primary);
+            border: 2px solid var(--border);
+        }
+        
+        .btn-secondary:hover:not(:disabled) {
+            background: white;
+            border-color: var(--primary);
+            transform: translateY(-2px);
+        }
+        
+        .dashboard {
+            display: grid;
+            gap: 1.5rem;
+        }
+        
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+        }
+        
+        .metric-card {
+            background: var(--bg-card);
+            border-radius: 16px;
+            padding: 1.5rem;
+            box-shadow: var(--shadow-md);
+            transition: all 0.3s ease;
+            border: 1px solid var(--border);
+        }
+        
+        .metric-card:hover {
+            transform: translateY(-4px);
+            box-shadow: var(--shadow-lg);
+        }
+        
+        .metric-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 1rem;
+        }
+        
+        .metric-label {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .metric-icon {
+            padding: 0.5rem;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+        }
+        
+        .metric-icon.primary {
+            background: var(--primary-light);
+            color: var(--primary);
+        }
+        
+        .metric-icon.success {
+            background: #D1FAE5;
+            color: var(--success);
+        }
+        
+        .metric-icon.warning {
+            background: #FEF3C7;
+            color: var(--warning);
+        }
+        
+        .metric-value {
+            font-size: 2rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 0.25rem;
+        }
+        
+        .metric-subtitle {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+        }
+        
+        .chart-card {
+            background: var(--bg-card);
+            border-radius: 16px;
+            padding: 2rem;
+            box-shadow: var(--shadow-md);
+            border: 1px solid var(--border);
+        }
+        
+        .chart-title {
+            font-size: 1.25rem;
+            font-weight: 700;
+            margin-bottom: 1.5rem;
+            color: var(--text-primary);
+        }
+        
+        .recommendations-section {
+            margin-top: 2rem;
+        }
+        
+        .section-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+        
+        .section-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+        
+        .filter-group {
+            display: flex;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+        }
+        
+        .filter-btn {
+            padding: 0.5rem 1rem;
+            border: 2px solid var(--border);
+            background: white;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 500;
+            font-size: 0.875rem;
+            transition: all 0.2s ease;
+        }
+        
+        .filter-btn.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+        
+        .filter-btn:hover {
+            border-color: var(--primary);
+        }
+        
+        .recommendations-table-container {
+            background: var(--bg-card);
+            border-radius: 16px;
+            box-shadow: var(--shadow-md);
+            overflow: hidden;
+            border: 1px solid var(--border);
+        }
+        
+        .table-wrapper {
+            overflow-x: auto;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        thead {
+            background: var(--bg-main);
+        }
+        
+        th {
+            padding: 1rem;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.875rem;
+            color: var(--text-primary);
+            border-bottom: 2px solid var(--border);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        td {
+            padding: 1rem;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.875rem;
+        }
+        
+        tbody tr {
+            transition: background 0.2s ease;
+        }
+        
+        tbody tr:hover {
+            background: var(--bg-main);
+        }
+        
+        .status-badge {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        
+        .status-open {
+            background: #FEF3C7;
+            color: #92400E;
+        }
+        
+        .status-closed {
+            background: #D1FAE5;
+            color: #065F46;
+        }
+        
+        .resource-link {
+            color: var(--primary);
+            text-decoration: none;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.8rem;
+        }
+        
+        .resource-link:hover {
+            text-decoration: underline;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 3rem;
+            color: var(--text-secondary);
+        }
+        
+        .spinner {
+            border: 3px solid var(--border);
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 1rem;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 4rem 2rem;
+            color: var(--text-secondary);
+        }
+        
+        .empty-icon {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+            opacity: 0.5;
+        }
+        
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1.5rem;
+            }
+            
+            .metrics-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .customer-form {
+                grid-template-columns: 1fr;
+            }
+            
+            .action-buttons {
+                flex-direction: column;
+            }
+            
+            .btn {
+                width: 100%;
+                justify-content: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo } = React;
+        const { BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } = Recharts;
+
+        const parseCSV = (file) => {
+            return new Promise((resolve, reject) => {
+                Papa.parse(file, {
+                    header: true,
+                    skipEmptyLines: true,
+                    complete: (results) => resolve(results.data),
+                    error: (error) => reject(error)
+                });
+            });
+        };
+
+        const formatCurrency = (value) => {
+            return new Intl.NumberFormat('en-US', {
+                style: 'currency',
+                currency: 'USD',
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            }).format(value);
+        };
+
+        const formatNumber = (value) => {
+            return new Intl.NumberFormat('en-US').format(value);
+        };
+
+        function App() {
+            const [files, setFiles] = useState([]);
+            const [customerInfo, setCustomerInfo] = useState({
+                name: '',
+                monthlySpend: '',
+                date: new Date().toISOString().split('T')[0]
+            });
+            const [parsedData, setParsedData] = useState(null);
+            const [loading, setLoading] = useState(false);
+            const [activeFilter, setActiveFilter] = useState('all');
+            const [dragOver, setDragOver] = useState(false);
+
+            const handleFileChange = (e) => {
+                const newFiles = Array.from(e.target.files);
+                setFiles([...files, ...newFiles]);
+            };
+
+            const handleDrop = (e) => {
+                e.preventDefault();
+                setDragOver(false);
+                const droppedFiles = Array.from(e.dataTransfer.files).filter(f => 
+                    f.name.endsWith('.csv')
+                );
+                setFiles([...files, ...droppedFiles]);
+            };
+
+            const handleDragOver = (e) => {
+                e.preventDefault();
+                setDragOver(true);
+            };
+
+            const handleDragLeave = () => {
+                setDragOver(false);
+            };
+
+            const removeFile = (index) => {
+                setFiles(files.filter((_, i) => i !== index));
+            };
+
+            const processData = async () => {
+                if (files.length === 0) return;
+
+                setLoading(true);
+                try {
+                    const allData = [];
+                    
+                    for (const file of files) {
+                        const data = await parseCSV(file);
+                        const dataWithSource = data.map(row => ({
+                            ...row,
+                            sourceFile: file.name
+                        }));
+                        allData.push(...dataWithSource);
+                    }
+
+                    const processed = aggregateData(allData);
+                    setParsedData(processed);
+                } catch (error) {
+                    console.error('Error processing files:', error);
+                    alert('Error processing files. Please check the file format.');
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            const aggregateData = (data) => {
+                const byType = {};
+                let totalSavings = 0;
+                let totalRecommendations = 0;
+
+                data.forEach(row => {
+                    const type = row['Recommendation Type'] || 'Unknown';
+                    const savings = parseFloat(row['Annual Potential Savings']) || 0;
+                    
+                    if (!byType[type]) {
+                        byType[type] = {
+                            type,
+                            count: 0,
+                            savings: 0,
+                            recommendations: []
+                        };
+                    }
+                    
+                    byType[type].count += 1;
+                    byType[type].savings += savings;
+                    byType[type].recommendations.push(row);
+                    
+                    totalSavings += savings;
+                    totalRecommendations += 1;
+                });
+
+                return {
+                    byType: Object.values(byType).sort((a, b) => b.savings - a.savings),
+                    allRecommendations: data,
+                    totalSavings,
+                    totalRecommendations,
+                    accounts: [...new Set(data.map(r => r['Linked Account Name']))].filter(Boolean)
+                };
+            };
+
+            const generateExcel = () => {
+                if (!parsedData) return;
+
+                const wb = XLSX.utils.book_new();
+
+                const summaryData = [
+                    ['Cost Optimization Summary'],
+                    [],
+                    ['Customer Name', customerInfo.name],
+                    ['Date', customerInfo.date],
+                    ['Monthly Spend', customerInfo.monthlySpend],
+                    [],
+                    ['Total Annual Potential Savings', parsedData.totalSavings],
+                    ['Total Recommendations', parsedData.totalRecommendations],
+                    [],
+                    ['Type', 'Potential Savings', '% of Total', 'No. of Recommendations'],
+                    ...parsedData.byType.map(item => [
+                        item.type,
+                        item.savings,
+                        ((item.savings / parsedData.totalSavings) * 100).toFixed(2) + '%',
+                        item.count
+                    ])
+                ];
+
+                const summaryWs = XLSX.utils.aoa_to_sheet(summaryData);
+                XLSX.utils.book_append_sheet(wb, summaryWs, 'Savings Opportunities');
+
+                parsedData.byType.forEach(typeData => {
+                    const sheetName = typeData.type.substring(0, 31);
+                    const recommendations = typeData.recommendations.map(r => ({
+                        'Region': r.Region || '',
+                        'Account ID': r['Linked Account ID'] || '',
+                        'Account Name': r['Linked Account Name'] || '',
+                        'Resource Name': r['resource Name'] || '',
+                        'Resource ID': r['resource ID'] || '',
+                        'Instance Type': r['Instance Type'] || '',
+                        'Annual Savings': parseFloat(r['Annual Potential Savings']) || 0,
+                        'Monthly Savings': parseFloat(r['Monthly Potential Savings']) || 0,
+                        'Age (days)': r.Age || '',
+                        'Status': r['Recommendation Status'] || '',
+                        'Open Date': r['Open Date'] || ''
+                    }));
+
+                    const ws = XLSX.utils.json_to_sheet(recommendations);
+                    XLSX.utils.book_append_sheet(wb, ws, sheetName);
+                });
+
+                const allRecsSheet = parsedData.allRecommendations.map(r => ({
+                    'Type': r['Recommendation Type'] || '',
+                    'Account': r['Linked Account Name'] || '',
+                    'Region': r.Region || '',
+                    'Resource': r['resource Name'] || r['resource ID'] || '',
+                    'Annual Savings': parseFloat(r['Annual Potential Savings']) || 0,
+                    'Status': r['Recommendation Status'] || '',
+                    'Age': r.Age || ''
+                }));
+                
+                const allWs = XLSX.utils.json_to_sheet(allRecsSheet);
+                XLSX.utils.book_append_sheet(wb, allWs, 'All Recommendations');
+
+                const fileName = `${customerInfo.name || 'Customer'}_CO_Report_${customerInfo.date}.xlsx`;
+                XLSX.writeFile(wb, fileName);
+            };
+
+            const filteredRecommendations = useMemo(() => {
+                if (!parsedData) return [];
+                if (activeFilter === 'all') return parsedData.allRecommendations;
+                return parsedData.allRecommendations.filter(r => 
+                    r['Recommendation Type'] === activeFilter
+                );
+            }, [parsedData, activeFilter]);
+
+            return (
+                <div className="app-container">
+                    <header className="header">
+                        <div className="header-content">
+                            <h1>
+                                <span>💰</span> FinOps Cost Optimization Tool
+                            </h1>
+                            <p className="header-subtitle">
+                                AWS Partner Network - Professional Cost Optimization Reports
+                            </p>
+                        </div>
+                    </header>
+
+                    <main className="main-content">
+                        <section 
+                            className={`upload-section ${dragOver ? 'drag-over' : ''}`}
+                            onDrop={handleDrop}
+                            onDragOver={handleDragOver}
+                            onDragLeave={handleDragLeave}
+                        >
+                            <div className="upload-area">
+                                <div className="upload-icon">📁</div>
+                                <h2 className="upload-title">Upload Umbrella CSV Files</h2>
+                                <p className="upload-subtitle">
+                                    Drag & drop files here or click to browse
+                                </p>
+                                
+                                <div className="file-input-wrapper">
+                                    <input
+                                        type="file"
+                                        id="file-input"
+                                        className="file-input"
+                                        accept=".csv"
+                                        multiple
+                                        onChange={handleFileChange}
+                                    />
+                                    <label htmlFor="file-input" className="file-input-label">
+                                        <span>📎</span> Select Files
+                                    </label>
+                                </div>
+
+                                {files.length > 0 && (
+                                    <div className="uploaded-files">
+                                        {files.map((file, index) => (
+                                            <div key={index} className="file-chip">
+                                                <span className="file-chip-icon">📄</span>
+                                                <span>{file.name}</span>
+                                                <button
+                                                    className="file-chip-remove"
+                                                    onClick={() => removeFile(index)}
+                                                >
+                                                    ×
+                                                </button>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+
+                            <div className="customer-form">
+                                <div className="form-group">
+                                    <label className="form-label">Customer Name</label>
+                                    <input
+                                        type="text"
+                                        className="form-input"
+                                        placeholder="Enter customer name"
+                                        value={customerInfo.name}
+                                        onChange={(e) => setCustomerInfo({...customerInfo, name: e.target.value})}
+                                    />
+                                </div>
+                                <div className="form-group">
+                                    <label className="form-label">Monthly Spend ($K)</label>
+                                    <input
+                                        type="number"
+                                        className="form-input"
+                                        placeholder="e.g., 50"
+                                        value={customerInfo.monthlySpend}
+                                        onChange={(e) => setCustomerInfo({...customerInfo, monthlySpend: e.target.value})}
+                                    />
+                                </div>
+                                <div className="form-group">
+                                    <label className="form-label">Report Date</label>
+                                    <input
+                                        type="date"
+                                        className="form-input"
+                                        value={customerInfo.date}
+                                        onChange={(e) => setCustomerInfo({...customerInfo, date: e.target.value})}
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="action-buttons">
+                                <button
+                                    className="btn btn-primary"
+                                    onClick={processData}
+                                    disabled={files.length === 0 || loading}
+                                >
+                                    <span>🔍</span>
+                                    {loading ? 'Processing...' : 'Analyze Data'}
+                                </button>
+                                <button
+                                    className="btn btn-success"
+                                    onClick={generateExcel}
+                                    disabled={!parsedData}
+                                >
+                                    <span>📊</span> Generate Excel Report
+                                </button>
+                                <button
+                                    className="btn btn-secondary"
+                                    onClick={() => {
+                                        setFiles([]);
+                                        setParsedData(null);
+                                        setCustomerInfo({ name: '', monthlySpend: '', date: new Date().toISOString().split('T')[0] });
+                                    }}
+                                >
+                                    <span>🔄</span> Reset
+                                </button>
+                            </div>
+                        </section>
+
+                        {loading && (
+                            <div className="loading">
+                                <div className="spinner"></div>
+                                <p>Processing your files...</p>
+                            </div>
+                        )}
+
+                        {parsedData && !loading && (
+                            <Dashboard 
+                                data={parsedData}
+                                customerInfo={customerInfo}
+                                activeFilter={activeFilter}
+                                setActiveFilter={setActiveFilter}
+                                filteredRecommendations={filteredRecommendations}
+                            />
+                        )}
+
+                        {!parsedData && !loading && files.length === 0 && (
+                            <div className="empty-state">
+                                <div className="empty-icon">📂</div>
+                                <h3>No Files Uploaded</h3>
+                                <p>Upload your Umbrella CSV files to get started</p>
+                            </div>
+                        )}
+                    </main>
+                </div>
+            );
+        }
+
+        function Dashboard({ data, customerInfo, activeFilter, setActiveFilter, filteredRecommendations }) {
+            const COLORS = ['#2563EB', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899', '#14B8A6', '#F97316'];
+
+            const chartData = data.byType.slice(0, 8).map((item, index) => ({
+                name: item.type,
+                value: item.savings,
+                count: item.count,
+                fill: COLORS[index % COLORS.length]
+            }));
+
+            return (
+                <div className="dashboard">
+                    <div className="metrics-grid">
+                        <div className="metric-card">
+                            <div className="metric-header">
+                                <span className="metric-label">Total Savings Potential</span>
+                                <div className="metric-icon success">
+                                    <span>💰</span>
+                                </div>
+                            </div>
+                            <div className="metric-value">{formatCurrency(data.totalSavings)}</div>
+                            <div className="metric-subtitle">Annual potential savings</div>
+                        </div>
+
+                        <div className="metric-card">
+                            <div className="metric-header">
+                                <span className="metric-label">Total Recommendations</span>
+                                <div className="metric-icon primary">
+                                    <span>📋</span>
+                                </div>
+                            </div>
+                            <div className="metric-value">{formatNumber(data.totalRecommendations)}</div>
+                            <div className="metric-subtitle">Optimization opportunities</div>
+                        </div>
+
+                        <div className="metric-card">
+                            <div className="metric-header">
+                                <span className="metric-label">Recommendation Types</span>
+                                <div className="metric-icon warning">
+                                    <span>🎯</span>
+                                </div>
+                            </div>
+                            <div className="metric-value">{data.byType.length}</div>
+                            <div className="metric-subtitle">Different categories</div>
+                        </div>
+
+                        <div className="metric-card">
+                            <div className="metric-header">
+                                <span className="metric-label">AWS Accounts</span>
+                                <div className="metric-icon primary">
+                                    <span>🏢</span>
+                                </div>
+                            </div>
+                            <div className="metric-value">{data.accounts.length}</div>
+                            <div className="metric-subtitle">Linked accounts analyzed</div>
+                        </div>
+                    </div>
+
+                    <div className="chart-card">
+                        <h3 className="chart-title">Savings by Recommendation Type</h3>
+                        <ResponsiveContainer width="100%" height={400}>
+                            <BarChart data={chartData}>
+                                <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
+                                <XAxis 
+                                    dataKey="name" 
+                                    angle={-45}
+                                    textAnchor="end"
+                                    height={150}
+                                    tick={{ fontSize: 12 }}
+                                />
+                                <YAxis 
+                                    tickFormatter={(value) => `$${(value / 1000).toFixed(0)}K`}
+                                />
+                                <Tooltip 
+                                    formatter={(value) => formatCurrency(value)}
+                                    contentStyle={{ 
+                                        backgroundColor: 'white',
+                                        border: '1px solid #E5E7EB',
+                                        borderRadius: '8px'
+                                    }}
+                                />
+                                <Legend />
+                                <Bar dataKey="value" name="Annual Savings" fill="#2563EB" radius={[8, 8, 0, 0]} />
+                            </BarChart>
+                        </ResponsiveContainer>
+                    </div>
+
+                    <div className="chart-card">
+                        <h3 className="chart-title">Distribution of Recommendations</h3>
+                        <ResponsiveContainer width="100%" height={400}>
+                            <PieChart>
+                                <Pie
+                                    data={chartData}
+                                    cx="50%"
+                                    cy="50%"
+                                    labelLine={false}
+                                    label={(entry) => `${entry.name}: ${entry.count}`}
+                                    outerRadius={120}
+                                    fill="#8884d8"
+                                    dataKey="count"
+                                >
+                                    {chartData.map((entry, index) => (
+                                        <Cell key={`cell-${index}`} fill={entry.fill} />
+                                    ))}
+                                </Pie>
+                                <Tooltip 
+                                    formatter={(value, name, props) => [
+                                        `${value} recommendations (${formatCurrency(props.payload.value)} savings)`,
+                                        props.payload.name
+                                    ]}
+                                    contentStyle={{ 
+                                        backgroundColor: 'white',
+                                        border: '1px solid #E5E7EB',
+                                        borderRadius: '8px'
+                                    }}
+                                />
+                            </PieChart>
+                        </ResponsiveContainer>
+                    </div>
+
+                    <section className="recommendations-section">
+                        <div className="section-header">
+                            <h2 className="section-title">Detailed Recommendations</h2>
+                            <div className="filter-group">
+                                <button
+                                    className={`filter-btn ${activeFilter === 'all' ? 'active' : ''}`}
+                                    onClick={() => setActiveFilter('all')}
+                                >
+                                    All ({data.totalRecommendations})
+                                </button>
+                                {data.byType.slice(0, 5).map(type => (
+                                    <button
+                                        key={type.type}
+                                        className={`filter-btn ${activeFilter === type.type ? 'active' : ''}`}
+                                        onClick={() => setActiveFilter(type.type)}
+                                    >
+                                        {type.type} ({type.count})
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="recommendations-table-container">
+                            <div className="table-wrapper">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Type</th>
+                                            <th>Account</th>
+                                            <th>Region</th>
+                                            <th>Resource</th>
+                                            <th>Instance Type</th>
+                                            <th>Annual Savings</th>
+                                            <th>Age (days)</th>
+                                            <th>Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {filteredRecommendations.slice(0, 50).map((rec, index) => (
+                                            <tr key={index}>
+                                                <td>{rec['Recommendation Type']}</td>
+                                                <td>{rec['Linked Account Name']}</td>
+                                                <td>{rec.Region || '-'}</td>
+                                                <td>
+                                                    {rec['resource Name'] || rec['resource ID'] ? (
+                                                        <span className="resource-link">
+                                                            {rec['resource Name'] || rec['resource ID']?.substring(0, 30)}
+                                                        </span>
+                                                    ) : '-'}
+                                                </td>
+                                                <td>{rec['Instance Type'] || '-'}</td>
+                                                <td>{formatCurrency(parseFloat(rec['Annual Potential Savings']) || 0)}</td>
+                                                <td>{rec.Age || '-'}</td>
+                                                <td>
+                                                    <span className={`status-badge status-${(rec['Recommendation Status'] || 'open').toLowerCase()}`}>
+                                                        {rec['Recommendation Status'] || 'Open'}
+                                                    </span>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                            {filteredRecommendations.length > 50 && (
+                                <div style={{ padding: '1rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+                                    Showing 50 of {filteredRecommendations.length} recommendations
+                                </div>
+                            )}
+                        </div>
+                    </section>
+                </div>
+            );
+        }
+
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>
